@@ -1,0 +1,52 @@
+"""Generate a static Rust routing table and precompressed representations."""
+import gzip
+import hashlib
+import json
+import sys
+from pathlib import Path
+import brotli
+
+src = Path("dist")
+out = Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
+types = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8",
+         ".svg":"image/svg+xml", ".ico":"image/x-icon", ".woff2":"font/woff2",
+         ".txt":"text/plain; charset=utf-8", ".js":"text/javascript; charset=utf-8"}
+files = {p.name:p.read_bytes() for p in sorted(src.iterdir()) if p.suffix in types}
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()[:24]
+
+
+def url(name):
+    return "/" + digest(files[name]) + "." + name
+
+
+files["style.css"] = files["style.css"].replace(b"/sans.woff2",url("sans.woff2").encode())
+for asset in ["style.css","sans.woff2","icon.svg","coast.js"]:
+    files["index.html"] = files["index.html"].replace(("/"+asset).encode(),url(asset).encode())
+
+def representation(name, data):
+    (out / name).write_bytes(data)
+    return f'Variant {{ data: include_bytes!("{name}"), etag: "\\"{digest(data)}\\"" }}'
+
+
+with (out / "routes.rs").open("w") as routes:
+    print("fn lookup(path: &str) -> Option<Asset> { match path {", file=routes)
+    for name, data in files.items():
+        ext = Path(name).suffix
+        paths = ["/" + name]
+        if name == "index.html":
+            paths.append("/")
+        elif ext != ".txt":
+            paths.append(url(name))
+        variants = [representation(name, data)]
+        for suffix, compress in [(".br", brotli.compress), (".gz", lambda x: gzip.compress(x, mtime=0))]:
+            encoded = compress(data) if ext != ".woff2" else data
+            variants.append("Some(" + representation(name + suffix, encoded) + ")"
+                            if len(encoded) < len(data) else "None")
+        raw, br, gz = variants
+        keys = " | ".join(map(json.dumps, paths))
+        print(f'{keys} => Some(Asset {{ mime: "{types[ext]}", raw: {raw}, br: {br}, gz: {gz}, '
+              f'immutable: path == "{url(name)}" }}),', file=routes)
+    print("_ => None } }", file=routes)

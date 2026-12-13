@@ -1,0 +1,8 @@
+**
+!Cargo.*
+!build.rs
+!src/
+!src/**
+!dist/
+!dist/**
+!tools/assets.py
