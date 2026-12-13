@@ -64,3 +64,13 @@ nav [aria-current]{text-decoration:underline;text-underline-offset:7px;text-deco
 .entry aside p{margin-top:6px}
 @media(min-width:701px) and (max-width:1080px){nav div{gap:13px;font-size:14px}nav{height:auto;flex-wrap:wrap;gap:14px;padding:20px 0}nav div{width:100%;order:3;justify-content:space-between}}
 @media(max-width:700px){nav div{display:grid;grid-template-columns:repeat(3,auto);gap:9px 16px;font-size:14px}.entry{grid-template-columns:1fr;gap:18px}.entry .label br{display:none}.entry time{margin-right:14px}}
+.reviewLinks{display:flex;flex-wrap:wrap;gap:12px 28px;margin:-20px 0 32px;font-size:15px;font-weight:600}
+.reviewLinks a{border-bottom:1px solid var(--rule)}
+.assessment{border-collapse:collapse;width:100%;margin:32px 0 12px;text-align:left;font-size:16px}
+.assessment caption{text-align:left;font-size:14px;color:var(--muted);margin-bottom:12px}
+.assessment thead{background:#e5eddf}
+.assessment :is(th,td){padding:14px 10px;border-bottom:1px solid var(--rule)}
+.assessment code{font-size:.92em}
+.entry .scopeNote{font-size:15px}
+.entry h3{margin:40px 0 16px}
+@media(max-width:500px){.assessment{font-size:14px;table-layout:fixed}.assessment :is(th,td){padding:10px 4px;overflow-wrap:anywhere}.assessment th:first-child{width:37%}.assessment th:nth-child(2){width:28%}.reviewLinks{gap:10px 16px;font-size:14px}}
