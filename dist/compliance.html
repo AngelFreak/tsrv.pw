@@ -1,0 +1,26 @@
+Security and compliance · Teis Angel Clausen
+A public security review of four independent sites, what was tested, how recovery works and which questions remain open.
+<div class="opening"><div class="label"><i></i> Public review · 13 December 2026</div>
+<h1>Compliance<span>.</span></h1>
+<p class="lead">How I protect the sites I run, what I’ve tested and what still needs work.</p></div>
+<div class="entry" id="scope"><div class="label">01 / Scope</div><article>
+<h2>What this review covers</h2>
+<p>I reviewed tsrv.pw, Importtal, Danmark i statistik, Ølverden and their shared hosting and analytics services. This review covers configuration and recovery checks. It excludes my companies’ products and internal systems.</p>
+<p>I use the <a href="https://www.nist.gov/cyberframework/faqs">NIST Cybersecurity Framework 2.0</a> to organise the work. This is a self-assessment. I haven’t obtained an independent audit or established whether the operator falls within <a href="https://digst.dk/tilsyn/nis-2/er-i-omfattet-af-nis-2/">Denmark’s NIS2 rules</a>. I make no certification or compliance claim.</p>
+</article></div>
+<div class="entry"><div class="label">02 / Controls</div><article>
+<h2>What I checked</h2>
+<dl>
+<dt>Access</dt><dd>The public sites serve pages over HTTPS. The analytics dashboard requires a password and a second factor. An unauthenticated request led to the sign-in page.</dd>
+<dt>Isolation</dt><dd>Each public site runs as a separate, unprivileged process with a read-only container filesystem. The sites share a host, so a host outage can affect all four.</dd>
+<dt>Visitor data</dt><dd>Server logs include IP addresses, browser identifiers and request information. Optional browser activity tracking requires a separate opt-in. You can change your choice under Privacy. Server logs and their backup copies have no automatic expiry. The retention period and its justification need review.</dd>
+<dt>Open work</dt><dd>System maintenance, recovery from total host loss, independent backup storage, alert testing and a documented supplier review remain open.</dd>
+</dl></article></div>
+<div class="entry" id="recovery"><div class="label">03 / Recovery</div><article>
+<h2>How I’d bring the sites back</h2>
+<p>First I’d isolate the affected system and preserve evidence. If access credentials might have leaked, I’d replace them before restoring service.</p>
+<p>On a clean host I’d restore the sites from verified images, recover the databases and test access controls before accepting public traffic. I’d then check every domain over HTTPS and confirm that new events reach the dashboard.</p>
+<aside><strong>Recovery check · 13 December 2026</strong><p>An encrypted off-host copy was decrypted and both databases were restored in isolation. Their integrity checks passed. The saved images matched all seven running containers. A complete replacement server has yet to be tested.</p></aside>
+<p>The backup job is scheduled daily and depends on a separate computer being online. I haven’t established a guaranteed recovery time or maximum data loss.</p>
+</article></div>
+<div class="entry"><div class="label">04 / Contact</div><article><h2>Report a security issue</h2><p>Email <a href="mailto:site@tsrv.pw?subject=Security%20report">site@tsrv.pw</a> with the site, time and a brief description. Please leave out passwords, personal data and private keys.</p></article></div>

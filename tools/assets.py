@@ -26,8 +26,22 @@ def url(name):
 
 
 files["style.css"] = files["style.css"].replace(b"/sans.woff2",url("sans.woff2").encode())
-for asset in ["style.css","sans.woff2","icon.svg","coast.js"]:
-    files["index.html"] = files["index.html"].replace(("/"+asset).encode(),url(asset).encode())
+for name in ("blog", "compliance"):
+    # Share the main navigation, footer and local font across static pages.
+    home = files["index.html"].decode()
+    head, rest = home.split('<main id="top">')
+    footer = rest.split("</main>")[1]
+    title, description, body = files[name + ".html"].decode().split("\n", 2)
+    head = head.replace(home.split("<title>")[1].split("</title>")[0], title)
+    head = head.replace(home.split('name="description" content="')[1].split('"')[0], description)
+    head = head.replace('href="https://tsrv.pw/"', f'href="https://tsrv.pw/{name}/"')
+    head = head.replace('href="#', 'href="/#').replace('<script defer src="/coast.js"></script>', '')
+    head = head.replace(f'href="/{name}/"', f'aria-current="page" href="/{name}/"')
+    files[name + ".html"] = (head + '<main id="top" class="journal">' + body + '</main>' + footer).encode()
+
+for page in ("index.html", "compliance.html", "blog.html"):
+    for asset in ["style.css","sans.woff2","icon.svg","coast.js"]:
+        files[page] = files[page].replace(("/"+asset).encode(),url(asset).encode())
 
 def representation(name, data):
     (out / name).write_bytes(data)
@@ -41,6 +55,8 @@ with (out / "routes.rs").open("w") as routes:
         paths = ["/" + name]
         if name == "index.html":
             paths.append("/")
+        elif ext == ".html":
+            paths.extend(["/" + name[:-5], "/" + name[:-5] + "/"])
         elif ext != ".txt":
             paths.append(url(name))
         variants = [representation(name, data)]

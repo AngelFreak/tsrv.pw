@@ -194,6 +194,10 @@ mod tests {
         for path in [
             "/",
             "/index.html",
+            "/blog",
+            "/blog/",
+            "/compliance",
+            "/compliance/",
             "/icon.svg",
             "/favicon.ico",
             "/style.css",

@@ -1,0 +1,17 @@
+Blog · Teis Angel Clausen
+Notes on running small websites, building software in Rust and keeping control of data.
+<div class="opening"><div class="label"><i></i> Field notes · Teis Angel Clausen</div>
+<h1>Blog<span>.</span></h1><p class="lead">Notes from building and running small, independent websites.</p></div>
+<div class="entry" id="one-dataset"><div class="label"><time datetime="2026-12-13">13 Dec 2026</time><br>Data &amp; design</div><article>
+<h2><a href="#one-dataset">One dataset, two languages</a></h2>
+<p>In Danish, 18.585 means eighteen thousand five hundred and eighty-five. On an English page, the same string looks like a decimal. That little dot was one of the details I had to get right when adding English to Danmark i statistik.</p>
+<p>Both pages now come from the same template and the same numbers. The English version changes the labels, country names and number formatting. It also changes the headings in the CSV files, so the language choice survives the download.</p>
+<p>Some distinctions need more than a change of punctuation. An age-adjusted index of 120 means the observed count is 20% above the expected count. It tells you nothing on its own about the percentage of people convicted. That’s why the page gives the index and the line-up of 1,000 people separate jobs.</p>
+<a class="more" href="https://danmarkistatestik.dk/en/">Explore the English edition ↗</a></article></div>
+<div class="entry" id="restore"><div class="label"><time datetime="2026-12-13">13 Dec 2026</time><br>Operations</div><article>
+<h2><a href="#restore">The backup that passed the wrong test</a></h2>
+<p>The archive decrypted. The checksum matched. And the two database copies I needed weren’t in it.</p>
+<p>The backup skipped live database files to avoid copying them mid-write. A separate step made consistent snapshots. The exclusion rule matched those snapshots too, so the archive was perfectly readable and incomplete.</p>
+<p>The snapshots now have their own directory. The job checks that both are present, restores them into a temporary workspace and asks SQLite to check their integrity. It also compares the saved container images with the ones running on the server.</p>
+<p>The next test is a bigger one. Can I recover the entire service on a clean machine and sign in again?</p>
+<a class="more" href="/compliance/#recovery">Read the recovery plan →</a></article></div>
