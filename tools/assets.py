@@ -14,6 +14,9 @@ types = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8",
          ".txt":"text/plain; charset=utf-8", ".js":"text/javascript; charset=utf-8"}
 files = {p.name:p.read_bytes() for p in sorted(src.iterdir()) if p.suffix in types}
 
+types.update({".png": "image/png", ".json": "application/manifest+json"})
+for name in ('manifest.json', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'):
+    files[name] = (src / name).read_bytes()
 def digest(data):
     return hashlib.sha256(data).hexdigest()[:24]
 
