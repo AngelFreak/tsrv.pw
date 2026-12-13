@@ -11,22 +11,22 @@ A public security review of four independent sites, what was tested, how recover
 </article></div>
 <div class="entry" id="assessment"><div class="label">02 / Assessment</div><article>
 <h2>Security assessment</h2>
-<p>On 13 December 2026 I submitted the four website repositories to Daybreak for review. The table records the launch status and the first seven characters of each Git revision. Later changes fall outside that snapshot.</p>
+<p>On 13 December 2026 I submitted the four website repositories to Daybreak for review. The table records the review status and the first seven characters of each Git revision. Later changes fall outside that snapshot.</p>
 <table class="assessment"><caption>Daybreak repository reviews · 13 December 2026</caption>
 <thead><tr><th scope="col">Website</th><th scope="col">Revision</th><th scope="col">Review</th></tr></thead>
 <tbody>
-<tr><th scope="row">tsrv.pw</th><td><code>2033b56</code></td><td>Started</td></tr>
-<tr><th scope="row">Importtal</th><td><code>1d286cd</code></td><td>Started</td></tr>
-<tr><th scope="row">Ølverden</th><td><code>5bb4054</code></td><td>Started</td></tr>
+<tr><th scope="row">tsrv.pw</th><td><code>2033b56</code></td><td>Completed</td></tr>
+<tr><th scope="row">Importtal</th><td><code>1d286cd</code></td><td>Completed</td></tr>
+<tr><th scope="row">Ølverden</th><td><code>5bb4054</code></td><td>Completed</td></tr>
 <tr><th scope="row">Danmark i statistik</th><td>—</td><td>Pending access</td></tr>
 </tbody></table>
-<p class="scopeNote">No scan results are reported here yet. The private analytics service, identity provider and hosting environment are outside these scans.</p>
+<p class="scopeNote">Three reviews completed. They reported three availability concerns across two repositories. I tightened connection limits and timeouts across the four sites. Those changes still need a follow-up review. The private analytics service, identity provider and hosting environment are outside these scans.</p>
 <h3>Live service checks</h3>
 <dl>
 <dt>Access</dt><dd>The public sites serve pages over HTTPS. The analytics dashboard requires a password and a second factor. An unauthenticated request led to the sign-in page.</dd>
 <dt>Isolation</dt><dd>Each public site runs as a separate, unprivileged process with a read-only container filesystem. The sites share a host, so a host outage can affect all four.</dd>
-<dt>Visitor data</dt><dd>Server logs include IP addresses, browser identifiers and request information. Optional browser activity tracking requires a separate opt-in. You can change your choice under Privacy. Server logs and their backup copies have no automatic expiry. The retention period and its justification need review.</dd>
-<dt>Maintenance</dt><dd>After upgrading the operating system and container runtime, I checked all seven services. The four public homepages responded over HTTPS, and the dashboard redirected visitors to sign in. I still need to verify that routine security updates are consistently applied.</dd>
+<dt>Visitor data</dt><dd>Server logs include IP addresses, browser identifiers and request information. Optional browser activity tracking requires a separate opt-in. You can change your choice under Privacy. I keep identifiable website request logs for 30 days to investigate abuse and service errors. Rolling backups expire after 30 days, so a request may remain in a recovery copy for up to another 30 days. See the <a href="/privacy/en">privacy notice</a> for details.</dd>
+<dt>Maintenance</dt><dd>After upgrading the operating system and container runtime, I checked all seven services. The four public homepages responded over HTTPS, and the dashboard redirected visitors to sign in. All four sites publish a security contact and a privacy notice. I still need to verify that routine security updates are consistently applied.</dd>
 </dl></article></div>
 <div class="entry" id="recovery"><div class="label">03 / Recovery</div><article>
 <h2>How I’d bring the sites back</h2>

@@ -3,9 +3,11 @@ use hyper::{
     Method, Request, Response, StatusCode, body::Bytes, header::*, server::conn::http1,
     service::service_fn,
 };
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use std::{convert::Infallible, io};
+use std::{sync::Arc, time::Duration};
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 
 #[derive(Clone, Copy)]
 struct Variant {
@@ -128,14 +130,31 @@ fn respond<B>(req: Request<B>) -> Response<Full<Bytes>> {
 
 async fn serve() -> io::Result<()> {
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
+    // Bound accepted connections and leave descriptors for the runtime.
+    let slots = Arc::new(Semaphore::new(512));
     loop {
-        let (stream, _) = listener.accept().await?;
-        stream.set_nodelay(true)?;
+        let permit = Arc::clone(&slots)
+            .acquire_owned()
+            .await
+            .expect("open semaphore");
+        let (stream, _) = match listener.accept().await {
+            Ok(client) => client,
+            Err(error) => {
+                eprintln!("accept failed: {error}");
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                continue;
+            }
+        };
+        let _ = stream.set_nodelay(true);
         tokio::spawn(async move {
+            let _slot = permit;
             let service = service_fn(|req| async { Ok::<_, Infallible>(respond(req)) });
-            let _ = http1::Builder::new()
-                .serve_connection(TokioIo::new(stream), service)
-                .await;
+            let connection = http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(Duration::from_secs(15))
+                .max_buf_size(65536)
+                .serve_connection(TokioIo::new(stream), service);
+            let _ = tokio::time::timeout(Duration::from_secs(120), connection).await;
         });
     }
 }
