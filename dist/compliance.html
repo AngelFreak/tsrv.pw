@@ -11,16 +11,16 @@ A public security review of four independent sites, what was tested, how recover
 </article></div>
 <div class="entry" id="assessment"><div class="label">02 / Assessment</div><article>
 <h2>Security assessment</h2>
-<p>On 13 December 2026 I submitted the four website repositories to Daybreak for review. The table records the review status and the first seven characters of each Git revision. Later changes fall outside that snapshot.</p>
-<table class="assessment"><caption>Daybreak repository reviews · 13 December 2026</caption>
+<p>Daybreak completed reviews of all four website repositories on 13 and 14 December 2026. The table records the review status and the first seven characters of each Git revision. Later changes fall outside that snapshot.</p>
+<table class="assessment"><caption>Daybreak repository reviews · 13–14 December 2026</caption>
 <thead><tr><th scope="col">Website</th><th scope="col">Revision</th><th scope="col">Review</th></tr></thead>
 <tbody>
 <tr><th scope="row">tsrv.pw</th><td><code>2033b56</code></td><td>Completed</td></tr>
 <tr><th scope="row">Importtal</th><td><code>1d286cd</code></td><td>Completed</td></tr>
 <tr><th scope="row">Ølverden</th><td><code>5bb4054</code></td><td>Completed</td></tr>
-<tr><th scope="row">Danmark i statistik</th><td>—</td><td>Pending access</td></tr>
+<tr><th scope="row">Danmark i statistik</th><td><code>9cde317</code></td><td>Completed</td></tr>
 </tbody></table>
-<p class="scopeNote">Three reviews completed. They reported three availability concerns across two repositories. I tightened connection limits and timeouts across the four sites. Those changes still need a follow-up review. The private analytics service, identity provider and hosting environment are outside these scans.</p>
+<p class="scopeNote">The reviews identified four availability concerns. I tightened connection limits and timeouts across the four sites and isolated the Danmark i statistik backend from the other websites. I verified the live network configuration and public routes. An independent follow-up review is still pending. The private analytics service, identity provider and hosting environment are outside these scans.</p>
 <h3>Live service checks</h3>
 <dl>
 <dt>Access</dt><dd>The public sites serve pages over HTTPS. The analytics dashboard requires a password and a second factor. An unauthenticated request led to the sign-in page.</dd>
