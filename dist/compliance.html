@@ -1,6 +1,6 @@
 Security and compliance · Teis Angel Clausen
 A public security review of four independent sites, what was tested, how recovery works and which questions remain open.
-<div class="opening"><div class="label"><i></i> Public review · 13 December 2026</div>
+<div class="opening"><div class="label"><i></i> Public review · 14 December 2026</div>
 <h1>Compliance<span>.</span></h1>
 <p class="lead">Security checks, recovery tests and open questions for the four websites I run.</p></div>
 <div class="reviewLinks" aria-label="On this page"><a href="#assessment">Assessment</a><a href="#recovery">Recovery</a><a href="#nis2">NIS2 scope</a><a href="#report">Report an issue</a></div>
@@ -26,14 +26,15 @@ A public security review of four independent sites, what was tested, how recover
 <dt>Access</dt><dd>The public sites serve pages over HTTPS. The analytics dashboard requires a password and a second factor. An unauthenticated request led to the sign-in page.</dd>
 <dt>Isolation</dt><dd>Each public site runs as a separate, unprivileged process with a read-only container filesystem. The sites share a host, so a host outage can affect all four.</dd>
 <dt>Visitor data</dt><dd>Server logs include IP addresses, browser identifiers and request information. Optional browser activity tracking requires a separate opt-in. You can change your choice under Privacy. I keep identifiable website request logs for 30 days to investigate abuse and service errors. Rolling backups expire after 30 days, so a request may remain in a recovery copy for up to another 30 days. See the <a href="/privacy/en">privacy notice</a> for details.</dd>
-<dt>Maintenance</dt><dd>After upgrading the operating system and container runtime, I checked all seven services. The four public homepages responded over HTTPS, and the dashboard redirected visitors to sign in. All four sites publish a security contact and a privacy notice. I still need to verify that routine security updates are consistently applied.</dd>
+<dt>Monitoring</dt><dd>Twice an hour, an external check is scheduled to load all four homepages and both versions of each privacy notice. It checks HTTPS, certificate expiry and the homepage security policy. The first run passed on 14 December 2026.</dd>
+<dt>Maintenance</dt><dd>After upgrading the operating system and container runtime, I checked all seven services. The four public homepages responded over HTTPS, and the dashboard redirected visitors to sign in. All four sites publish a security contact and a privacy notice. On 14 December I updated the proxy and sign-in service. The follow-up scan found no high or critical matches in the components it recognised. I also check dependency lists because some containers expose no package inventory.</dd>
 </dl></article></div>
 <div class="entry" id="recovery"><div class="label">03 / Recovery</div><article>
 <h2>How I’d bring the sites back</h2>
 <p>First I’d isolate the affected system and preserve evidence. If access credentials might have leaked, I’d replace them before restoring service.</p>
 <p>On a clean host I’d restore the sites from verified images, recover the databases and test access controls before accepting public traffic. I’d then check every domain over HTTPS and confirm that new events reach the dashboard.</p>
 <aside><strong>Recovery check · 13 December 2026</strong><p>An encrypted off-host copy was decrypted and both databases were restored in isolation. Their integrity checks passed. The saved images matched all seven running containers. In a separate exercise I started all seven containers on an isolated network. The four sites and sign-in page responded. I still need to test a complete host replacement, a second-factor login and the switch to live traffic.</p></aside>
-<p>The backup job is scheduled daily and depends on a separate computer being online. I haven’t established a guaranteed recovery time or maximum data loss.</p>
+<p>The backup runs daily on a separate computer. If it fails, it retries up to three times at ten-minute intervals. That computer must be online. I haven’t established a guaranteed recovery time or maximum data loss.</p>
 </article></div>
 <div class="entry" id="nis2"><div class="label">04 / NIS2</div><article>
 <h2>Does NIS2 apply?</h2>
