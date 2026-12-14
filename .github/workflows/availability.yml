@@ -1,0 +1,48 @@
+name: Public site availability
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify HTTPS pages, policies and certificate lifetime
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import http.client, ssl, time
+          failed = []
+          for host in ('importtal.dk','danmarkistatestik.dk','xn--lverden-p1a.dk','tsrv.pw'):
+              for attempt in range(2):
+                  try:
+                      for path in ('/', '/privacy/', '/privacy/en'):
+                          conn = http.client.HTTPSConnection(host, timeout=9)
+                          try:
+                              conn.connect()
+                              if ssl.cert_time_to_seconds(conn.sock.getpeercert()['notAfter']) < time.time()+604800:
+                                  raise ValueError('Certificate expires within seven days')
+                              conn.request('GET', path, headers={'User-Agent':'TSRV availability monitor'})
+                              response = conn.getresponse()
+                              if response.status != 200:
+                                  raise ValueError(f'HTTP {response.status}')
+                              if path == '/' and not response.getheader('Content-Security-Policy'):
+                                  raise ValueError('Content security policy missing')
+                              body = response.read(2000000)
+                              if not body or (path != '/' and b'site@tsrv.pw' not in body):
+                                  raise ValueError('Contact missing')
+                          finally:
+                              conn.close()
+                      print(host, 'OK')
+                      break
+                  except Exception as error:
+                      print(host, path, type(error).__name__, str(error) if isinstance(error, ValueError) else '')
+                      if attempt:
+                          failed.append(host)
+                      else:
+                          time.sleep(4)
+          if failed:
+              raise SystemExit('Check failed for ' + ', '.join(failed))
+          PY
