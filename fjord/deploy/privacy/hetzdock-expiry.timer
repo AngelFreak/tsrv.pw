@@ -1,0 +1,7 @@
+[Unit]
+Description=Check Hetzdock backup retention hourly and catch up after login
+[Timer]
+OnCalendar=hourly
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Weekly image and dependency review with CycloneDX reports
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=30min
+ExecStart=%h/.local/bin/hetzdock-assurance

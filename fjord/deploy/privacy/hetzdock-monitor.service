@@ -1,0 +1,5 @@
+[Unit]
+Description=Check public sites, certificates, sign-in redirect and backup freshness
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/bin/hetzdock-monitor

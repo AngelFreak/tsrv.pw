@@ -1,0 +1,15 @@
+version: "3.7"
+services:
+  traffic:
+    image: micro-traffic:latest
+    network_mode: none
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./db:/db
+      - ./run:/run
+      - ../importtal/sites/.traffic:/in
+      - ./country.mmdb:/country.mmdb:ro
+      - /var/lib/fjord-guard/public:/guard:ro

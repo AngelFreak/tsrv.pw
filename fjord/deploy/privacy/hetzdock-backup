@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$HOME/backups/hetzdock"
+exec 9>.lock
+flock -n 9
+key="$HOME/.config/hetzdock/backup.key"
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+mkdir "incomplete-$stamp"
+cd "incomplete-$stamp"
+remote(){ ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=20 hetzdock "$@"; }
+encrypt(){ gpg --batch --pinentry-mode loopback --passphrase-file "$key" --no-symkey-cache --symmetric --cipher-algo AES256 --compress-algo none -o "$1"; }
+remote 'bash -se' <<'REMOTE' | encrypt services.tar.gz.gpg
+umask 077
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/snapshots/traffic/db" "$tmp/snapshots/fjord-auth/config"
+python3 - "$tmp/snapshots" <<'PY'
+import sqlite3,sys
+for p in ['traffic/db/traffic.sqlite','fjord-auth/config/db.sqlite3']:
+ with sqlite3.connect('file:'+p+'?mode=ro',uri=True) as src,sqlite3.connect(sys.argv[1]+'/'+p) as dst:
+  src.backup(dst)
+  assert dst.execute('pragma integrity_check').fetchall()==[('ok',)]
+PY
+docker exec importtal_caddy_1 tar czf - -C / data config > "$tmp/caddy.tar.gz"
+docker inspect $(docker ps -q) > "$tmp/containers.json"
+docker network inspect micro-sites statistik-backend > "$tmp/network.json"
+dpkg-query -W > "$tmp/packages.tsv"
+tar czf - --anchored --exclude='traffic/db/*' --exclude='traffic/history-test' --exclude='fjord-auth/config/db.sqlite3*' --exclude='importtal/sites/.traffic/*' importtal danmarkistatestik olverden tsrv traffic fjord-auth -C "$tmp" snapshots caddy.tar.gz containers.json network.json packages.tsv
+REMOTE
+remote 'docker save importtal-importtal:latest danmarkistatestik:latest olverden:latest tsrv:latest micro-traffic:latest local/fjord-authelia:4.39.28-musl-updated local/caddy:2.11-alpine-updated' | gzip -1 | encrypt images.tar.gz.gpg
+for f in *.gpg; do
+ gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$key" --no-symkey-cache -d "$f" | tar tzf - > "$f.list"
+done
+for path in snapshots/traffic/db/traffic.sqlite snapshots/fjord-auth/config/db.sqlite3 caddy.tar.gz fjord-auth/config/storage.key; do
+ grep -Fxq "$path" services.tar.gz.gpg.list
+done
+grep -Fxq manifest.json images.tar.gz.gpg.list
+for f in *.gpg.list;do
+ rm "$f"
+done
+sha256sum *.gpg > SHA256SUMS
+echo "Verified $stamp"
+"$HOME/.local/bin/hetzdock-verify" "$PWD"
+touch restore-ok
+cd ..
+mv -T "incomplete-$stamp" "$stamp"

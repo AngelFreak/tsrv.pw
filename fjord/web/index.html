@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fjord · Website traffic</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <img src="/icon.svg" width="34" height="34" alt="" />Fjord
+        </div>
+        <nav>
+          <a href="#overview">Overview</a><a href="#audience">Audience</a
+          ><a href="#agents">Agents</a><a href="#requests">IPs &amp; requests</a><a href="#errors">Errors</a><a href="#security">Server security</a>
+        </nav>
+        <div class="spacer"></div>
+        <span id="live" role="status">Connecting</span>
+        <button
+          id="reload"
+          aria-label="Refresh dashboard"
+          title="Refresh dashboard"
+        >
+          <svg
+            width="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="wrap" id="overview">
+      <div class="row lead">
+        <div>
+          <h1>Traffic overview</h1>
+          <p id="subtitle">Waiting for the local collector</p>
+        </div>
+        <div class="filters">
+          <select aria-label="Website" id="site">
+            <option value="">All websites</option>
+          </select>
+          <div id="ranges" class="tabs">
+            <button value="60">1h</button
+            ><button value="1440" aria-pressed="true">24h</button
+            ><button value="10080">7d</button><button value="43200">30d</button><button value="-1">All</button>
+          </div>
+        </div>
+      </div>
+      <div id="alert" role="alert" hidden></div>
+      <section class="metrics" id="metrics"></section>
+      <div class="row visitLinks"><p class="visitNote" id="visitNote"></p><a class="ipJump" href="#engagement">Engagement ↓</a></div>
+      <div class="grid overviewGrid">
+        <section class="card trend">
+          <div class="row">
+            <h2 id="metric">Requests</h2>
+            <span id="interval" class="muted"></span>
+          </div>
+          <div id="plot"></div>
+          <div class="row">
+            <span id="period" class="muted"></span
+            ><span class="pulse" id="recent"></span>
+          </div>
+        </section>
+        <section class="card">
+          <div class="row">
+            <h2>Websites</h2>
+            <span class="muted">All sites</span>
+          </div>
+          <div id="sites"></div>
+        </section>
+      </div>
+      <section id="improvements" class="card">
+        <div class="row"><h2>Site suggestions</h2><a href="#requests" class="ipJump">View IPs &amp; requests →</a></div>
+        <p>Based on observed responses in this period. Automated checks also generate requests.</p>
+        <div id="advice"></div>
+      </section>
+      <section id="engagement" class="section">
+        <div class="engagementHead">
+          <h2>Engagement</h2>
+          <span>Opt-in only</span>
+          <button id="toggleBreakdown" aria-controls="engagementDetails" aria-expanded="false">Breakdown <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></button>
+        </div>
+        <div class="card engagementSummary">
+          <dl id="engagementCards"></dl>
+          <div id="engagementDetails" hidden>
+            <div id="engagementSites"></div>
+            <p id="engagementNote"></p>
+          </div>
+        </div>
+        <div class="grid equal">
+          <div class="card"><h2>Feature use</h2><p>Actions, including repeat use</p><div id="features" class="list"></div></div>
+          <div class="card"><h2>Common journeys</h2><p>Consecutive actions on the same page</p><div id="journeys" class="list"></div></div>
+          <div class="card"><h2>Scroll depth</h2><p>Share of opted-in loads reaching each milestone</p><div id="depth" class="list"></div></div>
+          <div class="card" id="styleGroup"><h2>Beer styles &amp; tours</h2><p id="tourRate"></p><div id="beerStyles" class="list"></div></div>
+        </div>
+      </section>
+      <div class="row section" id="audience">
+        <div>
+          <h2>Audience</h2>
+          <p>
+            Page views excluding recognized bots. Countries are approximate.
+          </p>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="card">
+          <div class="row">
+            <h2>Visitor location</h2>
+            <span class="muted" id="countryNote"></span>
+          </div>
+          <div id="map"></div>
+          <div class="row">
+            <span id="hover" class="muted">Point to a country for details</span
+            ><a
+              class="muted"
+              href="https://db-ip.com/"
+              target="_blank"
+              rel="noreferrer"
+              >IP geolocation by DB-IP</a
+            >
+          </div>
+        </section>
+        <section class="card">
+          <div class="row">
+            <h2>Countries</h2>
+            <span class="muted">Views</span>
+          </div>
+          <div id="country" class="list"></div>
+        </section>
+      </div>
+      <div class="grid equal">
+        <section class="card">
+          <div class="row">
+            <h2>Referrers</h2>
+            <span class="muted">Views</span>
+          </div>
+          <div id="source" class="list"></div>
+        </section>
+        <section class="card">
+          <div class="row">
+            <h2>Pages</h2>
+            <span class="muted">Views</span>
+          </div>
+          <div id="page" class="list"></div>
+        </section>
+      </div>
+      <div class="grid thirds">
+        <section class="card">
+          <h2>Devices</h2>
+          <div id="device" class="list"></div>
+        </section>
+        <section class="card">
+          <h2>Browsers</h2>
+          <div id="browser" class="list"></div>
+        </section>
+        <section class="card">
+          <h2>Bot requests</h2>
+          <div id="bot" class="list"></div>
+        </section>
+      </div>
+      <div class="row section" id="agents">
+        <div>
+          <h2>Agents</h2>
+          <p>
+            Identified by the declared user agent. Names can be spoofed. A
+            scanner label alone does not establish an attack.
+          </p>
+        </div>
+      </div>
+      <section id="agentReport" class="card">
+        <div id="agentFilters" role="group" aria-label="Agent category">
+          <button value="Likely human">Likely human</button>
+          <button value="AI">AI agents</button>
+          <button value="Security">Security scanners</button>
+          <button value="Crawler">Web crawlers</button>
+          <button value="Other">Other automation</button>
+        </div>
+        <div class="grid" id="agentGrid">
+          <div>
+            <h2>Recent requests</h2>
+            <p>Grouped by minute · up to 60 entries</p>
+            <div id="agentRows"></div>
+          </div>
+          <div>
+            <h2 id="agentTitle">Requests by agent</h2>
+            <div id="agentCounts" class="list"></div>
+          </div>
+        </div>
+        <p>
+          Earlier counts include the time, site and agent. Dashes indicate details that were never recorded.
+        </p>
+      </section>
+      <details class="card section" id="requests">
+        <summary>IP addresses &amp; requests</summary>
+        <p id="requestScope"></p>
+        <p>Saved requests follow the site and time filters above. Choose All for the full history. Select an IP to see its requests. Grouped rows show the last observed client and location.</p>
+        <div class="requestControls">
+          <select id="requestMode" aria-label="Request view"><option value="ips">Group by IP</option><option value="rows">Individual requests</option></select>
+          <label><input id="hideOwn" type="checkbox"> <span id="hideLabel">Hide my IP &amp; Fjord checks</span></label>
+        </div>
+        <div class="row requestTools">
+          <input id="findRequest" type="search" autocomplete="off" aria-label="Search requests" placeholder="Search IP, user agent, site or path">
+          <select id="requestType" aria-label="Filter requests">
+            <option value="">All requests</option><option>Likely human</option><option>Visit starts</option><option>Unclassified</option><option>AI</option>
+            <option>Security</option><option>Crawler</option><option>Other</option><option>Errors</option>
+          </select>
+        </div>
+        <div class="requestControls paging">
+          <span id="matches" class="muted" role="status"></span>
+          <button id="prevRows" disabled>Previous</button><button id="nextRows" disabled>Next</button>
+        </div>
+        <div id="requestList"></div>
+      </details>
+      <section class="card" id="security">
+        <div class="row"><h2>Server security</h2><span id="guardState" role="status"></span></div>
+        <p>Logins, root access and changes on the server itself. Alerts are also sent to Signal. Charts follow the time filter above, in steps of at least an hour.</p>
+        <div id="guardStats"></div>
+        <div id="guardCharts">
+          <div><div id="guardTime"></div><p id="guardHover" class="muted" aria-live="polite"></p></div>
+          <div><h3>Countries behind failed logins</h3><div id="guardCountries" class="guardBars"></div></div>
+          <div><h3>Busiest addresses</h3><div id="guardSources" class="guardBars"></div></div>
+        </div>
+        <h3>Latest events</h3>
+        <label><input id="alertsOnly" type="checkbox"> Alerts only</label>
+        <div id="guardRows"></div>
+      </section>
+      <div class="row section" id="errors">
+        <div>
+          <h2>HTTP health</h2>
+          <p id="health"></p>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="card">
+          <div class="row">
+            <h2>Recent errors</h2>
+            <span class="muted">Grouped by minute</span>
+          </div>
+          <div id="events"></div>
+        </section>
+        <section class="card">
+          <div class="row">
+            <h2>Status codes</h2>
+            <span class="muted">Requests</span>
+          </div>
+          <div class="list" id="status"></div>
+        </section>
+      </div>
+      <details>
+        <summary>How these numbers are counted</summary>
+        <p>
+          Requests include cached validations, bots and assets. Views count
+          successful document GETs and 304 responses after filtering known bots.
+          Navigation within a page and visits served entirely from browser cache
+          can be missed. Source is the referrer hostname when supplied. Browser
+          and bot labels are estimates.
+        </p>
+        <p>
+          Human visits are estimates. Successful browser navigations on the same
+          site with the same IP and user agent count as one visit until 30 minutes
+          of inactivity. Shared connections can merge people, changing networks
+          can split visits and automated browsers can look human. Session matching
+          resets on collector restart. Only visit starts in the selected range count.
+        </p>
+        <p>
+          Visitor estimates use a daily sketch of the masked network and user
+          agent. A visitor active on two UTC dates counts twice. Shared networks
+          can undercount visitors. Counts across sites are deduplicated within
+          each UTC day. The p95 is the upper bound of a proxy response time
+          bucket, measured at Caddy. It does not measure browser rendering.
+        </p>
+        <p>
+          All times shown in Copenhagen time. Requests, IP addresses, user agents, referring domains and detailed routes expire after 30 days. Summary counts can cover longer periods. The country map uses Natural Earth boundaries.
+          Optional engagement is measured separately after consent. Active time
+          is sampled every five seconds while visible and recently used. A return
+          is a visit after a gap of 30 minutes on a browser with an activity
+          timestamp from the past 30 days. Period boundaries and blocked events
+          can affect rates. Feature use is a signal, not proof of identity.
+        </p>
+      </details>
+      <footer id="foot"></footer>
+    </main>
+  </body>
+</html>

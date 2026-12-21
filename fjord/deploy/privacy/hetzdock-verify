@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "${1:?pass the backup directory}"
+sha256sum -c SHA256SUMS
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for n in services images;do
+ mkdir "$tmp/$n"
+ gpg --quiet --batch --pinentry-mode loopback --no-symkey-cache --passphrase-file "$HOME/.config/hetzdock/backup.key" -d "$n.tar.gz.gpg" | tar -xzf - --no-same-owner -C "$tmp/$n"
+done
+cd "$tmp"
+tar tzf services/caddy.tar.gz |grep -E '^(data|config)/' >/dev/null
+python3 - <<'PY'
+import os,json,sqlite3,pathlib,hashlib,tarfile
+P=pathlib.Path
+os.chdir('services')
+for name in ['traffic/db/traffic.sqlite','fjord-auth/config/db.sqlite3']:
+ p=P('snapshots')/name
+ assert p.stat().st_size>10000
+ p.rename(name)
+ with sqlite3.connect('file:'+name+'?mode=ro',uri=True) as db:
+  assert db.execute('pragma integrity_check').fetchall()==[('ok',)]
+  print(name,'restored',db.execute("select count(*) from sqlite_master where type='table'").fetchone()[0],'tables')
+with tarfile.open('caddy.tar.gz') as t:
+ assert any(x.endswith('.key') for x in t.getnames())
+for name in ('storage.key','session.key','users.yml'):
+ assert (P('fjord-auth/config')/name).stat().st_size
+live={c['Image'].split(':')[-1] for c in json.load(open('containers.json'))}
+os.chdir('../images')
+images=json.load(open('manifest.json'))
+saved=set()
+for img in images:
+ config=P(img['Config']).read_bytes()
+ saved.add(hashlib.sha256(config).hexdigest())
+ layers=json.loads(config)['rootfs']['diff_ids']
+ assert len(layers)==len(img['Layers'])
+ for name,h in zip(img['Layers'],layers):
+  assert hashlib.sha256(P(name).read_bytes()).hexdigest()==h.split(':')[1]
+assert live==saved and len(live)==7
+print('All 7 running images and layers verified')
+PY

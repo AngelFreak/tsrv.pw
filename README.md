@@ -17,6 +17,10 @@ Open [localhost](http://127.0.0.1:8080/). The build tests the Rust HTTP routes, 
 
 Production uses the existing micro-sites network and shared Caddy server. Load the image, start the service with `docker-compose -f deploy/compose.yml up -d` and install the [site route](deploy/tsrv.caddy) alongside the shared crawler and analytics includes. Validate Caddy before reloading. The frontend repository maintains the apex sitemap and crawler policy. The www host redirects to the apex.
 
+## Fjord
+
+[`fjord/`](fjord/) holds the private dashboard for this server: website statistics, plus `fjord-guard`, which watches the host for logins, root access and changes to accounts or startup files and sends alerts to a private Signal group. It is built and deployed separately and is not part of the website image. See the [Fjord README](fjord/README.md) for setup.
+
 ## Fjord statistics
 
 The tsrv.pw Caddy route counts ordinary GET requests to the homepage, blog, compliance page and three fixed referral paths by default. It excludes queries, unrecognised paths, privacy notices, static assets, form submissions and the availability monitor. Requests with DNT or Sec-GPC set to 1 are always excluded. The initial page request may count before the visitor makes a choice.

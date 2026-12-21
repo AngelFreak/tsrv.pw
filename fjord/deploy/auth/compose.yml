@@ -1,0 +1,18 @@
+version: '3.7'
+services:
+  fjord-auth:
+    image: fjord-authelia:4.39.28-musl
+    user: "1000:1000"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+    environment:
+      AUTHELIA_SESSION_SECRET_FILE: /config/session.key
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /config/storage.key
+    volumes:
+      - ./config:/config
+networks:
+  frontend:
+    external: true
+    name: micro-sites

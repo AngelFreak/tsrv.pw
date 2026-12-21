@@ -1,0 +1,21 @@
+# TrueNAS custom app. Replace POOL. The dataset holds the two programs, the key,
+# the Signal link and any waiting alerts, and must belong to user 568 (apps).
+services:
+  relay:
+    image: ubuntu:26.04
+    user: "568:568"
+    command: ["/relay/bin/fjord-guard", "relay", "/relay/relay.json"]
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    environment:
+      HOME: /relay
+      # Danish time, written out because the image has no timezone database.
+      TZ: CET-1CEST,M3.5.0,M10.5.0/3
+    ports: ["8797:8797"]
+    # signal-cli unpacks its own libraries here at startup.
+    tmpfs: ["/tmp:exec,mode=1777,size=256m"]
+    volumes: ["/mnt/POOL/fjord-relay:/relay"]

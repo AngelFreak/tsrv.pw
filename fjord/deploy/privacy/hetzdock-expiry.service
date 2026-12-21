@@ -1,0 +1,5 @@
+[Unit]
+Description=Enforce Hetzdock rolling backup retention
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/bin/hetzdock-expiry

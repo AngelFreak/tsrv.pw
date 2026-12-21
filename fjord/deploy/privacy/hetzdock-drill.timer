@@ -1,0 +1,7 @@
+[Unit]
+Description=Three-monthly isolated application recovery drill
+[Timer]
+OnCalendar=*-03,06,09,12-13 10:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target

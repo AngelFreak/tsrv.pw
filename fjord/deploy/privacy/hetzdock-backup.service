@@ -1,0 +1,11 @@
+[Unit]
+StartLimitIntervalSec=6h
+StartLimitBurst=4
+Description=Fetch encrypted Hetzdock service backups and verify a local restore
+[Service]
+Type=oneshot
+Restart=on-failure
+RestartSec=10min
+UMask=0077
+TimeoutStartSec=30min
+ExecStart=%h/.local/bin/hetzdock-backup

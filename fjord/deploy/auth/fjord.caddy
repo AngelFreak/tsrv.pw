@@ -1,0 +1,26 @@
+fjord.tsrv.pw {
+	header {
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	@portal path /auth /auth/*
+	handle @portal {
+		reverse_proxy fjord-auth:9091
+	}
+	handle {
+		route {
+			forward_auth fjord-auth:9091 {
+				uri /auth/api/authz/forward-auth
+			}
+			reverse_proxy unix//etc/caddy/sites/.traffic/dashboard.sock {
+				header_up Host localhost
+				header_up X-Fjord-Viewer {remote_host}
+				header_up -Cookie
+				header_up -Authorization
+			}
+		}
+	}
+}

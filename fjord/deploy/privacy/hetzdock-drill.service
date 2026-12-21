@@ -1,0 +1,7 @@
+[Unit]
+Description=Quarterly isolated recovery test of the latest verified Hetzdock backup
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=30min
+ExecStart=%h/.local/bin/hetzdock-drill
