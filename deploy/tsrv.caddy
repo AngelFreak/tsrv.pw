@@ -1,15 +1,50 @@
 www.tsrv.pw {
+	log_skip
 	redir https://tsrv.pw{uri} permanent
 }
 tsrv.pw {
-	import *analytics.inc
-	import *robots.inc
+	# Match literal original URLs, including any query. Only these GETs can
+	# reach the shared Fjord route report. Keep referral labels intact.
+	@other expression `!({http.request.orig_uri} in ["/", "/index.html", "/blog", "/blog/", "/blog.html", "/compliance", "/compliance/", "/compliance.html", "/r/github", "/r/linkedin", "/r/newsletter"])`
+	@nonget not method GET
+	@monitor header User-Agent "TSRV availability monitor"
+	@off header_regexp Cookie "(^|;[[:space:]]*)__Host-fjord1=off(;|$)"
+	@dnt header DNT 1
+	@gpc header Sec-GPC 1
+	log_skip @other
+	log_skip @nonget
+	log_skip @monitor
+	log_skip @off
+	log_skip @dnt
+	log_skip @gpc
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		Referrer-Policy "same-origin"
 		X-Content-Type-Options nosniff
 		-Server
 	}
+
+	# Use the same matchers for the footer and log exclusion. Replace any
+	# client-supplied state. Privacy signals take precedence over a cookie.
+	# Rewrite before the shared "handle" blocks are matched. Restore the
+	# original URI inside our ordered route, including the form's query.
+	@local path /privacy /privacy/* /_fjord /_fjord/*
+	rewrite @local /_tsrv_local
+	route {
+		request_header X-Tsrv-Statistics on
+		request_header @off X-Tsrv-Statistics off
+		request_header @dnt X-Tsrv-Statistics signal
+		request_header @gpc X-Tsrv-Statistics signal
+		rewrite /_tsrv_local {http.request.orig_uri}
+		@blocked path /_fjord /_fjord/*
+		respond @blocked 404
+		@notice path /privacy /privacy/*
+		reverse_proxy @notice tsrv:8080
+	}
+
+	import *analytics.inc
+	import *robots.inc
 	reverse_proxy tsrv:8080
 }

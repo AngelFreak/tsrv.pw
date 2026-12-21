@@ -1,0 +1,26 @@
+services:
+  tsrv:
+    image: tsrv:optout-check
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  caddy:
+    image: caddy:2.11-alpine
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /config:uid=1000,gid=1000,size=8m
+      - /data:uid=1000,gid=1000,size=16m
+    depends_on: [tsrv]
+    networks: [default, loopback]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../tsrv.caddy:/etc/caddy/sites/tsrv.caddy:ro
+      - ./analytics.inc:/etc/caddy/sites/analytics.inc:ro
+    ports: ["127.0.0.1:${TSRV_TEST_PORT:-42445}:443"]
+networks:
+  default:
+    internal: true
+  loopback: {}
