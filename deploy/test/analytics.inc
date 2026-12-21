@@ -2,7 +2,9 @@
 handle /_fjord/* {
 	respond "old analytics" 410
 }
-handle /privacy/* {
+# The shared production robots include already defines @notice.
+@notice path /privacy /privacy/*
+handle @notice {
 	respond "old notice" 410
 }
 log test_routes {

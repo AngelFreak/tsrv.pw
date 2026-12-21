@@ -40,8 +40,8 @@ tsrv.pw {
 		rewrite /_tsrv_local {http.request.orig_uri}
 		@blocked path /_fjord /_fjord/*
 		respond @blocked 404
-		@notice path /privacy /privacy/*
-		reverse_proxy @notice tsrv:8080
+		@tsrv_notice path /privacy /privacy/*
+		reverse_proxy @tsrv_notice tsrv:8080
 	}
 
 	import *analytics.inc
