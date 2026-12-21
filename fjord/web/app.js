@@ -546,21 +546,53 @@ function renderSecurity() {
   state.textContent = problem || "Watching";
   state.classList.toggle("bad", !!problem);
   guardCharts();
-  const rows = events.filter((e) => !$("alertsOnly").checked || e.level === "critical");
-  $("guardRows").innerHTML = rows.length
-    ? table(["Time", "Type", "Event"], rows.map((e) =>
-        [date(e.time / 60), e.level === "critical" ? '<strong class="tag">▲ Alert</strong>' : '<span class="tag">Log</span>', esc(e.text)]))
-    : '<p class="muted">Nothing recorded yet.</p>';
+  $("guardRows").innerHTML = eventTable(events.slice(0, 8));
+  $("allEvents").hidden = !events.length;
+  if ($("guardDialog").open) guardList();
 }
+const eventTable = (events) => events.length
+  ? table(["Time", "Type", "Event"], events.map((e) =>
+      [date(e.time / 60), e.level === "critical" ? '<strong class="tag">▲ Alert</strong>' : '<span class="tag">Log</span>', `<span class="eventText">${esc(e.text)}</span>`]))
+  : '<p class="muted">Nothing recorded yet.</p>';
+// The full lists open in a dialog, a page at a time, so nothing has to scroll.
+let guardView = "events", guardPageIndex = 0;
+const GUARD_PAGE = 8;
+function guardList() {
+  const blocks = guardView === "blocked";
+  const all = blocks ? guard.blocked || [] : guard.events.filter((e) => !$("alertsOnly").checked || e.level === "critical");
+  guardPageIndex = Math.max(0, Math.min(guardPageIndex, Math.ceil(all.length / GUARD_PAGE) - 1));
+  const first = guardPageIndex * GUARD_PAGE, page = all.slice(first, first + GUARD_PAGE);
+  $("guardDialogTitle").textContent = blocks ? "Blocked addresses" : "Latest events";
+  $("alertsFilter").hidden = blocks;
+  $("blockedNote").hidden = !blocks;
+  $("guardDialogRows").innerHTML = !blocks ? eventTable(page)
+    : page.length ? table(["Address", "Country", "Blocked until"], page.map(([ip, code, until]) => [esc(ip), esc(country(code)), date(until / 60)]))
+    : '<p class="muted">No addresses are blocked right now.</p>';
+  $("guardPage").textContent = all.length ? `${first + 1}–${first + page.length} of ${fmt(all.length)}` : "";
+  $("guardPrev").disabled = !guardPageIndex;
+  $("guardNext").disabled = first + GUARD_PAGE >= all.length;
+}
+function openGuard(view) {
+  [guardView, guardPageIndex] = [view, 0];
+  guardList();
+  if (!$("guardDialog").open) $("guardDialog").showModal();
+}
+$("allEvents").onclick = () => openGuard("events");
+$("guardRows").onclick = (e) => { if (e.target.closest("tbody tr") && !String(getSelection())) openGuard("events"); };
+$("guardStats").onclick = (e) => { if (e.target.closest("button")) openGuard("blocked"); };
+$("closeGuard").onclick = () => $("guardDialog").close();
+$("guardDialog").onclick = (e) => { if (e.target === $("guardDialog")) $("guardDialog").close(); };
+for (const [id, by] of [["guardPrev", -1], ["guardNext", 1]]) $(id).onclick = () => { guardPageIndex += by; guardList(); };
 const guardRows = [["Failed login attempts", "#117774"], ["Successful logins", "#117774"], ["Alerts", "#d65160"]];
 function guardCharts() {
-  const { series, start, step, events, sources, countries, addresses } = guard;
+  const { series, start, step, events, sources, countries, addresses, blocked } = guard;
   const total = (i) => sum(series, (b) => b[i]), last = events.find((e) => e.kind === "login" && / logged in from /.test(e.text));
   $("guardStats").innerHTML = [
     ["Failed logins", fmt(total(0)), `from ${fmt(addresses)} addresses`],
     ["Successful logins", fmt(total(1)), last ? "Latest " + date(last.time / 60) : "None recorded"],
     ["Alerts", fmt(total(2)), total(2) ? "Sent to Signal" : "Nothing critical"],
-  ].map(([a, b, c]) => `<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join("");
+  ].map(([a, b, c]) => `<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join("") +
+    `<div><span>Blocked now</span><b>${blocked ? fmt(blocked.length) : "—"}</b><small>${blocked ? '<button class="peer">See addresses</button>' : "Blocking is not active"}</small></div>`;
   // One row per measure with its own scale: attempts would flatten the others.
   const width = Math.max(280, $("guardTime").clientWidth), row = 78, slot = width / series.length, bar = Math.min(24, slot - 2);
   let svg = "";
@@ -573,16 +605,16 @@ function guardCharts() {
     });
   });
   const height = guardRows.length * row + 14, days = step > 60;
-  [0, 0.5, 1].forEach((p) => { svg += `<text x="${p * width}" y="${height - 2}" text-anchor="${["start", "middle", "end"][p * 2]}">${p === 1 ? "Now" : date(start + p * series.length * step, true).slice(0, days ? 6 : undefined)}</text>`; });
+  [0, 0.5, 1].forEach((p) => { svg += `<text x="${p * width}" y="${height - 2}" text-anchor="${["start", "middle", "end"][p * 2]}">${p === 1 ? "Now" : date(start + p * series.length * step, true).replace(days ? /,.*/ : "", "")}</text>`; });
   series.forEach((_, i) => { svg += `<rect data-i="${i}" x="${i * slot}" width="${slot}" height="${height - 14}" class="hit"/>`; });
   $("guardTime").innerHTML = `<svg viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="${guardRows.map(([n], i) => `${n}: ${total(i)}`).join(", ")}">${svg}</svg>`;
   $("guardHover").textContent = "Point to a bar for details";
   const bars = (id, list) => {
     const top = Math.max(1, ...list.map((l) => l[1]));
-    $(id).innerHTML = list.map(([name, n, note]) => `<div style="--w:${(100 * n) / top}%"><span>${esc(name)}${note ? ` <small>${esc(note)}</small>` : ""}</span><b>${fmt(n)}</b><i></i></div>`).join("") || '<p class="muted">No failed logins in this period</p>';
+    $(id).innerHTML = list.map(([name, n, note, stopped]) => `<div style="--w:${(100 * n) / top}%"><span>${esc(name)}${note ? ` <small>${esc(note)}</small>` : ""}${stopped ? ' <span class="tag">Blocked</span>' : ""}</span><b>${fmt(n)}</b><i></i></div>`).join("") || '<p class="muted">No failed logins in this period</p>';
   };
   bars("guardCountries", countries.map(([code, n]) => [country(code), n]));
-  bars("guardSources", sources.map(([ip, code, n]) => [ip, n, country(code)]));
+  bars("guardSources", sources.map(([ip, code, n, stopped]) => [ip, n, country(code), stopped]));
 }
 const sum = (list, value) => list.reduce((t, x) => t + value(x), 0);
 $("guardTime").onpointerover = (e) => {
@@ -603,7 +635,7 @@ async function loadSecurity() {
     $("guardState").classList.add("bad");
   }
 }
-$("alertsOnly").onchange = () => guard && renderSecurity();
+$("alertsOnly").onchange = () => { guardPageIndex = 0; guardList(); };
 async function load() {
   loadRequests();
   loadSecurity();

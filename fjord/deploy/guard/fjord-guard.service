@@ -10,8 +10,9 @@ Restart=always
 RestartSec=5
 MemoryMax=128M
 CPUQuota=20%
-# Root, limited to reading files and processes and changing group ownership.
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_CHOWN
+# Root, limited to reading files and processes, changing group ownership and
+# the firewall, where it blocks addresses that hammer SSH.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_CHOWN CAP_NET_ADMIN
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
@@ -28,7 +29,7 @@ RestrictRealtime=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
-RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
 SystemCallArchitectures=native
 IPAddressDeny=any
 IPAddressAllow=100.105.25.38

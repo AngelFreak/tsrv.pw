@@ -223,7 +223,7 @@
       </details>
       <section class="card" id="security">
         <div class="row"><h2>Server security</h2><span id="guardState" role="status"></span></div>
-        <p>Logins, root access and changes on the server itself. Alerts are also sent to Signal. Charts follow the time filter above, in steps of at least an hour.</p>
+        <p>Logins, root access and changes on the server itself. Alerts are also sent to Signal. Addresses that keep failing to log in are blocked. Charts follow the time filter above, in steps of at least an hour.</p>
         <div id="guardStats"></div>
         <div id="guardCharts">
           <div><div id="guardTime"></div><p id="guardHover" class="muted" aria-live="polite"></p></div>
@@ -231,8 +231,18 @@
           <div><h3>Busiest addresses</h3><div id="guardSources" class="guardBars"></div></div>
         </div>
         <h3>Latest events</h3>
-        <label><input id="alertsOnly" type="checkbox"> Alerts only</label>
         <div id="guardRows"></div>
+        <button id="allEvents">Show more</button>
+        <dialog id="guardDialog" aria-labelledby="guardDialogTitle">
+          <div class="row"><h2 id="guardDialogTitle"></h2><button id="closeGuard">Close</button></div>
+          <label id="alertsFilter"><input id="alertsOnly" type="checkbox"> Alerts only</label>
+          <p id="blockedNote" class="muted">Blocked from SSH for 7 days after 5 failed logins in 24 hours. Your websites are not affected.</p>
+          <div id="guardDialogRows"></div>
+          <div class="requestControls paging">
+            <span id="guardPage" class="muted" role="status"></span>
+            <button id="guardPrev">Previous</button><button id="guardNext">Next</button>
+          </div>
+        </dialog>
       </section>
       <div class="row section" id="errors">
         <div>

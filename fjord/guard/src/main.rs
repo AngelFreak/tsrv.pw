@@ -1,6 +1,7 @@
 //! Fjord's host watcher. `watch` runs as root on the VPS and reports events.
 //! `relay` runs on a separate machine and turns them into Signal messages.
 mod attempts;
+mod block;
 mod docker;
 mod host;
 mod journal;

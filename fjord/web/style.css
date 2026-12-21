@@ -672,12 +672,26 @@ td button[aria-pressed="true"] {
 #matches { margin-right:auto; }
 @media(max-width:520px) { .filters { flex-wrap:wrap; } #ranges { max-width:100%; } #ranges button { padding:7px; } }
 
-#guardRows { max-height: 420px; overflow: auto; margin-top: 12px; overflow-wrap: anywhere; }
-#guardRows td:first-child { white-space: nowrap; }
-#guardRows strong, #guardState.bad { color: #a3341f; font-weight: 650; }
-#guardRows th, #guardRows td { text-align: left; }
+#guardRows table { table-layout: fixed; }
+#guardRows :is(th, td):nth-child(1) { width: 112px; }
+#guardRows :is(th, td):nth-child(2) { width: 82px; }
+#guardRows .eventText { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#guardRows tbody tr { cursor: pointer; }
+#allEvents { margin-top: 12px; }
+#guardDialog { width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 22px; border: 1px solid var(--line); border-radius: 14px; color: inherit; }
+#guardDialog::backdrop { background: #0c2b2f80; }
+#guardDialog h2 { margin: 0; }
+#guardDialog [hidden] { display: none; }
+#guardDialogRows { margin: 12px 0; }
+#guardDialogRows td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+#guardDialogRows td:first-child { white-space: nowrap; }
+#guardDialog .paging { margin: 0; }
+#guardPage { margin-right: auto; }
+#guardStats .peer { font-size: 12px; }
+:is(#guardRows, #guardDialog) strong, #guardState.bad { color: #a3341f; font-weight: 650; }
+:is(#guardRows, #guardDialogRows) :is(th, td) { text-align: left; }
 #security h3 { margin: 22px 0 8px; font-size: 14px; }
-#guardStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+#guardStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 #guardStats div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 #guardStats span, #guardStats small { display: block; color: var(--muted); font-size: 12px; }
 #guardStats b { font-size: 24px; line-height: 1.3; }
@@ -693,6 +707,15 @@ td button[aria-pressed="true"] {
 .guardBars small { color: var(--muted); }
 .guardBars i { grid-column: 1 / -1; height: 6px; width: max(3px, var(--w)); border-radius: 0 3px 3px 0; background: #117774; }
 .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #eef4f3; white-space: nowrap; }
-#guardRows strong.tag { background: #fdecea; }
+:is(#guardRows, #guardDialog) strong.tag { background: #fdecea; }
 @media (max-width: 950px) { #guardCharts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { #guardStats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  #security table:has(.eventText) :is(thead, tbody) { display: block; }
+  #security table:has(.eventText) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #security table:has(.eventText) tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  #security table:has(.eventText) td { width: auto; min-width: 0; padding: 0; border: 0; }
+  #security table:has(.eventText) td:first-child { color: var(--muted); }
+  #security table:has(.eventText) td:last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 500px) { #guardStats { gap: 6px; } #guardStats div { padding: 9px; } }

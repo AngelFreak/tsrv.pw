@@ -30,6 +30,14 @@ impl Attempts {
         let counts = if failed { &mut hour.failed } else { &mut hour.accepted };
         *counts.entry(ip.clone()).or_default() += 1;
     }
+    /// Failed logins from this address in the day up to `time`.
+    pub fn recent(&self, ip: &str, time: u64) -> u64 {
+        let hour = time / 3600;
+        self.hours.range(hour.saturating_sub(23)..=hour).filter_map(|(_, counts)| counts.failed.get(ip)).sum()
+    }
+    pub fn accepted(&self, ip: &str) -> bool {
+        self.hours.values().any(|counts| counts.accepted.contains_key(ip))
+    }
     /// Keeps the file small: the busiest addresses, fewer for older hours.
     pub fn trim(&mut self, now: u64) {
         let hour = now / 3600;
@@ -71,6 +79,14 @@ impl Attempts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_covers_one_day() {
+        let (mut a, now) = (Attempts::default(), 5000 * 3600);
+        for hours in [0, 5, 23, 24, 48] {
+            a.add(&Entry::FailedLogin { ip: "x".into() }, now - hours * 3600);
+        }
+        assert_eq!((a.recent("x", now), a.recent("y", now)), (3, 0));
+    }
     #[test]
     fn trimming_keeps_totals_and_the_busiest() {
         let mut a = Attempts::default();

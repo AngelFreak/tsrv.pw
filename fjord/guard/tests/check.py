@@ -92,8 +92,10 @@ def expect(what, seconds=40):
 SSHD, SUDO = "/usr/lib/openssh/sshd-session", "/usr/bin/sudo.ws"
 LOGIN = "Accepted publickey for anna from 192.0.2.7 port 1 ssh2: ED25519 SHA256:abc"
 try:
-    docker("run", "-d", "--rm", "--name", name, "--network", "none", "-v", f"{here}/out/fjord-guard:/guard:ro",
-           "-v", f"{work}:/work", "alpine", "sh", "-c", "mkdir /public; sleep 600")
+    # A real firewall, inside the container's own network.
+    docker("build", "-q", "-t", name, "-", input="FROM alpine\nRUN apk add --no-cache nftables\n")
+    docker("run", "-d", "--rm", "--name", name, "--network", "none", "--cap-add", "NET_ADMIN", "-v", f"{here}/out/fjord-guard:/guard:ro",
+           "-v", f"{work}:/work", name, "sh", "-c", "mkdir /public; sleep 600")
     inside("/guard relay /work/relay.json 2>>/work/relay.log", "-d")
     inside("/guard watch /work/watch.json 2>>/work/watch.log", "-d")
     expect("Security monitoring started")
@@ -128,6 +130,38 @@ try:
     print("quiet events stay in Fjord")
     past = json.loads(inside("cat /public/attempts.json"))["hours"]
     assert any(h["failed"] == {"198.51.100.9": 1} for h in past.values()), past
+
+    # Hammering SSH gets an address blocked for real, but never one that has logged in.
+    inside("ip link set lo up; for a in 198.51.100.77 192.0.2.7; do ip addr add $a/32 dev lo; done")
+    inside("while :; do nc -l -p 22 -s 127.0.0.1 </dev/null >/dev/null; done", "-d")
+
+    def reaches(ip):
+        command = ["docker", "exec", name, "sh", "-c", f"nc -z -w 2 -s {ip} 127.0.0.1 22"]
+        return subprocess.run(command, capture_output=True).returncode == 0
+
+    def fail(ip, times):
+        for _ in range(times):
+            journal(SSHD, f"Invalid user admin from {ip} port 1")
+        time.sleep(4)
+
+    fail("198.51.100.77", 4)
+    assert reaches("198.51.100.77"), "blocked too early"
+    fail("198.51.100.77", 1)
+    fail("192.0.2.7", 20)
+    assert not reaches("198.51.100.77"), "not blocked"
+    time.sleep(1)
+    assert reaches("192.0.2.7"), "an address that has logged in was blocked"
+    time.sleep(32)
+    blocked = json.loads(inside("cat /public/blocked.json"))
+    assert list(blocked) == ["198.51.100.77"] and abs(blocked["198.51.100.77"] - time.time() - 7 * 86400) < 60, blocked
+    inside("nft delete table inet fjord_guard")
+    time.sleep(32)
+    assert not reaches("198.51.100.77"), "a removed table was not repaired"
+    inside("nft delete element inet fjord_guard blocked '{ 198.51.100.77 }'")
+    time.sleep(32)
+    assert reaches("198.51.100.77") and inside("cat /public/blocked.json").strip() == "{}", "unblocking by hand"
+    assert "Cannot block" not in text() and "198.51.100.77" not in text()
+    print("hammering addresses are blocked, known ones are not")
 
     # Signal is down: the alert waits.
     (work / "signal-down").touch()

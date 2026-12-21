@@ -1,6 +1,6 @@
 //! Runs on the VPS: gathers findings, records them for Fjord, sends them on.
 use crate::{
-    Result, attempts::Attempts, docker, host,
+    Result, attempts::Attempts, block::{self, Blocker}, docker, host,
     journal::{self, Entry},
     wire::{self, Batch, Event, Finding, Level, critical, info},
 };
@@ -34,6 +34,8 @@ pub struct Config {
     group: u32,
     docker: String,
     journal: Vec<String>,
+    #[serde(default = "block::command")]
+    nft: Vec<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -60,6 +62,11 @@ struct Watch {
     state: State,
     failed: (u64, BTreeSet<String>),
     attempts: Attempts,
+    blocker: Blocker,
+    /// Addresses blocked in the last hour.
+    blocked: u64,
+    /// So a broken firewall alerts once, not on every attempt.
+    blocking_failed: bool,
 }
 
 impl Watch {
@@ -110,12 +117,37 @@ impl Watch {
             }
         }
     }
+    /// Anyone who has logged in before is never blocked, however often they fail.
+    fn block(&mut self, ip: &str, time: u64) -> Result<()> {
+        let known = self.attempts.accepted(ip) || self.state.logins.iter().any(|l| l.split(' ').nth(1) == Some(ip));
+        if known || self.attempts.recent(ip, time) < block::LIMIT {
+            return Ok(());
+        }
+        let result = self.blocker.block(ip).map(|new| self.blocked += u64::from(new));
+        self.blocking(result)
+    }
+    fn blocking(&mut self, result: Result<()>) -> Result<()> {
+        let failed = result.is_err();
+        if let Err(e) = result {
+            eprintln!("block: {e}");
+            if !self.blocking_failed {
+                self.record(critical("guard", "Cannot block addresses. Failed logins are only counted"))?;
+            }
+        }
+        self.blocking_failed = failed;
+        Ok(())
+    }
+    fn refresh_blocks(&mut self) -> Result<()> {
+        let result = self.blocker.refresh();
+        self.blocking(result)?;
+        self.blocker.save(&self.config.public.join("blocked.json"), self.config.group)
+    }
     fn failed_logins(&mut self) -> Result<()> {
-        let (count, addresses) = std::mem::take(&mut self.failed);
+        let ((count, addresses), blocked) = (std::mem::take(&mut self.failed), std::mem::take(&mut self.blocked));
         if count == 0 {
             return Ok(());
         }
-        self.record(info("login", format!("{count} failed login attempts from {} addresses in the last hour", addresses.len())))
+        self.record(info("login", format!("{count} failed login attempts from {} addresses in the last hour, {blocked} newly blocked", addresses.len())))
     }
     fn files(&mut self, updating: bool) -> Result<()> {
         let now = host::snapshot();
@@ -210,12 +242,14 @@ pub fn run(config: Config) -> Result<()> {
     sources(&config, state.cursor.clone(), state.alive, tx);
     let attempts_file = config.public.join("attempts.json");
     let attempts = if attempts_file.exists() { wire::load(&attempts_file)? } else { Attempts::history(&config.journal)? };
-    let mut watch = Watch { config, key, state, failed: Default::default(), attempts };
+    let blocker = Blocker::new(config.nft.clone());
+    let mut watch = Watch { config, key, state, failed: Default::default(), attempts, blocker, blocked: 0, blocking_failed: false };
     watch.attempts.save(&attempts_file, watch.config.group)?;
     // Also reveals a quick stop and start that the silence check would miss.
     watch.record(critical("guard", "Security monitoring started"))?;
     let (mut checked, mut sent, mut hour) = (None::<Instant>, None::<Instant>, Instant::now());
     let (mut delivered, mut update_seen) = (0, None::<Instant>);
+    let mut blocks_read = None::<Instant>;
     let (mut counted, mut stored) = (false, Instant::now());
     let due = |last: Option<Instant>, seconds| last.is_none_or(|t| t.elapsed() >= Duration::from_secs(seconds));
     loop {
@@ -232,6 +266,9 @@ pub fn run(config: Config) -> Result<()> {
                     if let Some(entry) = entry.as_ref().filter(|_| time >= watch.attempts.live) {
                         watch.attempts.add(entry, time);
                         counted = true;
+                        if let Entry::FailedLogin { ip } = entry {
+                            watch.block(ip, time)?;
+                        }
                     }
                     entry.map_or(Ok(()), |e| watch.entry(e))?;
                     if !cursor.is_empty() {
@@ -248,6 +285,11 @@ pub fn run(config: Config) -> Result<()> {
             watch.ports()?;
             watch.state.alive = wire::now();
             checked = Some(Instant::now());
+            dirty = true;
+        }
+        if due(blocks_read, 30) {
+            watch.refresh_blocks()?;
+            blocks_read = Some(Instant::now());
             dirty = true;
         }
         if hour.elapsed() >= Duration::from_secs(3600) {
@@ -282,8 +324,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("guard-{name}-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let group = std::os::unix::fs::MetadataExt::gid(&fs::metadata(&dir).unwrap());
-        let config = Config { host: "vps".into(), relay: "127.0.0.1:1".parse().unwrap(), key: String::new(), state: dir.clone(), public: dir, group, docker: String::new(), journal: vec![] };
-        Watch { config, key: [1; 32], state: State::default(), failed: Default::default(), attempts: Default::default() }
+        let config = Config { host: "vps".into(), relay: "127.0.0.1:1".parse().unwrap(), key: String::new(), state: dir.clone(), public: dir, group, docker: String::new(), journal: vec![], nft: vec!["/bin/true".into()] };
+        let blocker = Blocker::new(config.nft.clone());
+        Watch { config, key: [1; 32], state: State::default(), failed: Default::default(), attempts: Default::default(), blocker, blocked: 0, blocking_failed: false }
     }
     fn login(watch: &mut Watch, ip: &str, key: &str) -> usize {
         let before = watch.state.pending.len();
@@ -310,6 +353,32 @@ mod tests {
         assert!(w.state.pending.is_empty());
         let log = fs::read_to_string(w.config.public.join("events.jsonl")).unwrap();
         assert!(log.lines().last().unwrap().contains("3 failed login attempts from 2 addresses"));
+    }
+    fn fail(watch: &mut Watch, ip: &str, times: u64) {
+        for _ in 0..times {
+            watch.attempts.add(&Entry::FailedLogin { ip: ip.into() }, 5000 * 3600);
+            watch.block(ip, 5000 * 3600).unwrap();
+        }
+    }
+    #[test]
+    fn hammering_is_blocked_but_not_known_addresses() {
+        let mut w = watch("block");
+        fail(&mut w, "198.51.100.1", block::LIMIT - 1);
+        assert!(w.blocker.until.is_empty());
+        fail(&mut w, "198.51.100.1", 3);
+        assert_eq!((w.blocker.until.len(), w.blocked), (1, 1));
+        login(&mut w, "192.0.2.1", "A");
+        w.attempts.add(&Entry::Login { user: "anna".into(), ip: "192.0.2.2".into(), key: "A".into() }, 5000 * 3600);
+        fail(&mut w, "192.0.2.1", 50);
+        fail(&mut w, "192.0.2.2", 50);
+        assert_eq!(w.blocker.until.len(), 1);
+    }
+    #[test]
+    fn a_broken_firewall_alerts_once() {
+        let mut w = watch("broken");
+        w.blocker = Blocker::new(vec!["/bin/false".into()]);
+        fail(&mut w, "198.51.100.1", 20);
+        assert_eq!(w.state.pending.len(), 1);
     }
     #[test]
     fn unreachable_relay_keeps_alerts() {

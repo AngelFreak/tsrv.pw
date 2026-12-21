@@ -19,7 +19,7 @@ Production uses the existing micro-sites network and shared Caddy server. Load t
 
 ## Fjord
 
-[`fjord/`](fjord/) holds the private dashboard for this server: website statistics, plus `fjord-guard`, which watches the host for logins, root access and changes to accounts or startup files and sends alerts to a private Signal group. It is built and deployed separately and is not part of the website image. See the [Fjord README](fjord/README.md) for setup.
+[`fjord/`](fjord/) holds the private dashboard for this server: website statistics, plus `fjord-guard`, which watches the host for logins, root access and changes to accounts or startup files and sends alerts to a private Signal group. It also blocks addresses that keep failing to log in over SSH. It is built and deployed separately and is not part of the website image. See the [Fjord README](fjord/README.md) for setup.
 
 ## Fjord statistics
 

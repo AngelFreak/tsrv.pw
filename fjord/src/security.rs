@@ -68,10 +68,17 @@ pub fn read(dir: &Path, span: i64, now: u64) -> Value {
             }
         }
     }
-    let sources: Vec<_> = ranked(addresses.clone(), 8).into_iter().map(|(ip, n)| json!([ip, country(&ip), n])).collect();
+    // Address and when its block ends. Null when fjord-guard does not block.
+    let blocked = load("blocked.json").and_then(|b| serde_json::from_value::<BTreeMap<String, u64>>(b).ok()).map(|mut b| {
+        b.retain(|_, until| *until > now);
+        b
+    });
+    let is_blocked = |ip: &str| blocked.as_ref().is_some_and(|b| b.contains_key(ip));
+    let sources: Vec<_> = ranked(addresses.clone(), 8).into_iter().map(|(ip, n)| json!([ip, country(&ip), n, is_blocked(&ip)])).collect();
+    let blocked = blocked.as_ref().map(|b| ranked(b.clone(), usize::MAX).into_iter().map(|(ip, until)| json!([ip, country(&ip), until])).collect::<Vec<_>>());
     json!({
         "status": load("status.json"), "events": events, "start": first * 60, "step": step * 60, "series": series,
-        "addresses": addresses.len(), "sources": sources, "countries": ranked(countries, 8),
+        "addresses": addresses.len(), "sources": sources, "countries": ranked(countries, 8), "blocked": blocked,
     })
 }
 
@@ -88,10 +95,12 @@ mod tests {
         fs::write(dir.join("events.old.jsonl"), "{\"id\":1}\n").unwrap();
         fs::write(dir.join("events.jsonl"), format!("{{\"id\":2}}\n{{\"id\":3,\"level\":\"critical\",\"time\":{now}}}\n{{\"id\":")).unwrap();
         fs::write(dir.join("attempts.json"), r#"{"hours":{"1000":{"failed":{"a":2,"other":5},"accepted":{"b":1}},"999":{"failed":{"a":1,"c":9}},"900":{"failed":{"c":50}}}}"#).unwrap();
+        fs::write(dir.join("blocked.json"), format!(r#"{{"a":{},"c":{},"d":{}}}"#, now - 1, now + 5, now + 9)).unwrap();
         let day = read(&dir, 1440, now);
+        assert_eq!((&empty["blocked"], &day["blocked"]), (&Value::Null, &json!([["d", "??", now + 9], ["c", "??", now + 5]])));
         assert_eq!(day["events"].as_array().unwrap().iter().map(|e| e["id"].as_u64().unwrap()).collect::<Vec<_>>(), [3, 2, 1]);
         assert_eq!((&day["series"][23], &day["series"][22]), (&json!([7, 1, 1]), &json!([10, 0, 0])));
-        assert_eq!((&day["sources"], &day["addresses"]), (&json!([["c", "??", 9], ["a", "??", 3]]), &json!(2)));
+        assert_eq!((&day["sources"], &day["addresses"]), (&json!([["c", "??", 9, true], ["a", "??", 3, false]]), &json!(2)));
         let month = read(&dir, 43200, now);
         assert_eq!(month["series"].as_array().unwrap().iter().map(|b| b[0].as_u64().unwrap()).sum::<u64>(), 67);
         fs::remove_dir_all(dir).unwrap();
