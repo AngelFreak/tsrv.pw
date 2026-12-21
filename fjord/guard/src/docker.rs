@@ -14,7 +14,7 @@ const SENSITIVE: &[&str] = &["/etc", "/root", "/boot", "/proc", "/sys", "/dev", 
 const CAPABILITIES: &[&str] = &["ALL", "SYS_ADMIN", "SYS_PTRACE", "SYS_MODULE", "DAC_READ_SEARCH", "SYS_RAWIO", "BPF"];
 
 /// HTTP/1.0 makes Docker answer without chunking and close when done.
-fn get(socket: &str, path: &str) -> Result<BufReader<UnixStream>> {
+pub fn get(socket: &str, path: &str) -> Result<BufReader<UnixStream>> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     write!(stream, "GET {path} HTTP/1.0\r\nHost: docker\r\n\r\n")?;

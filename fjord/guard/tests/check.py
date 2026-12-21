@@ -24,6 +24,16 @@ containers = {
     "bb": {"HostConfig": {"Privileged": True}, "Mounts": [{"Type": "bind", "Source": "/"}]},
 }
 release = threading.Event()
+signins = []
+
+
+def signin(factor, user, ip, age=0):
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))
+    line = f"time=\"{stamp}\" level=error msg=\"Unsuccessful {factor} authentication attempt by user '{user}'\" method=POST path=/x path_raw=/x remote_ip={ip}\n".encode()
+    signins.append(b"\x02\0\0\0" + len(line).to_bytes(4, "big") + line)
+
+
+signin("1FA", "old", "203.0.113.5", 86400)
 
 
 def docker_api():
@@ -41,6 +51,16 @@ def docker_api():
                 event = {"Action": "create", "Actor": {"ID": cid, "Attributes": {"name": label, "image": "x"}}}
                 conn.sendall(json.dumps(event).encode() + b"\n")
             time.sleep(120)
+        elif path.startswith("/containers/json"):
+            assert "fjord-auth" in path
+            conn.sendall(b'[{"Id":"cc"}]')
+        elif "/logs?" in path:
+            shown = 0
+            while True:
+                for piece in signins[shown:]:
+                    conn.sendall(piece)
+                    shown += 1
+                time.sleep(0.2)
         else:
             conn.sendall(json.dumps(containers[path.split("/")[2]]).encode())
         conn.close()
@@ -69,6 +89,7 @@ for script in ("signal", "journal"):
 (work / "past").write_text(json.dumps({"_COMM": "sshd-session", "_SYSTEMD_UNIT": "ssh.service", "_UID": "0",
     "MESSAGE": "Invalid user bot from 198.51.100.9 port 1", "__REALTIME_TIMESTAMP": str(int((time.time() - 86400) * 1e6))}) + "\n")
 sent = work / "sent"
+(work / "public").mkdir()
 
 
 def journal(exe, message):
@@ -95,7 +116,7 @@ try:
     # A real firewall, inside the container's own network.
     docker("build", "-q", "-t", name, "-", input="FROM alpine\nRUN apk add --no-cache nftables\n")
     docker("run", "-d", "--rm", "--name", name, "--network", "none", "--cap-add", "NET_ADMIN", "-v", f"{here}/out/fjord-guard:/guard:ro",
-           "-v", f"{work}:/work", name, "sh", "-c", "mkdir /public; sleep 600")
+           "-v", f"{work}:/work", name, "sh", "-c", "ln -s /work/public /public; sleep 900")
     inside("/guard relay /work/relay.json 2>>/work/relay.log", "-d")
     inside("/guard watch /work/watch.json 2>>/work/watch.log", "-d")
     expect("Security monitoring started")
@@ -163,6 +184,45 @@ try:
     assert "Cannot block" not in text() and "198.51.100.77" not in text()
     print("hammering addresses are blocked, known ones are not")
 
+    # What Fjord's page asks for, over the same socket.
+    def ask(action, ip):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(str(work / "public/control.sock"))
+            s.sendall((json.dumps({"action": action, "ip": ip}) + "\n").encode())
+            return s.recv(1000).decode().strip()
+
+    assert inside("stat -c '%a %g' /public/control.sock").split() == ["660", "1000"]
+    fail("198.51.100.77", 6)
+    assert not reaches("198.51.100.77")
+    assert ask("unblock", "198.51.100.77") == "ok" and reaches("198.51.100.77")
+    fail("198.51.100.77", 4)
+    assert reaches("198.51.100.77"), "unblocking must start from zero"
+    fail("198.51.100.77", 1)
+    assert not reaches("198.51.100.77"), "it must be blocked again if it continues"
+    assert ask("allow", "198.51.100.77") == "ok"
+    fail("198.51.100.77", 20)
+    assert reaches("198.51.100.77"), "always allowed"
+    assert list(json.loads(inside("cat /public/allowed.json"))) == ["198.51.100.77"]
+    assert ask("disallow", "198.51.100.77") == "ok" and inside("cat /public/allowed.json").strip() == "{}"
+    fail("198.51.100.77", 1)
+    assert not reaches("198.51.100.77")
+    assert ask("run", "198.51.100.77") == ask("allow", "1.1.1.1 }; flush ruleset") == "Not a valid request"
+    assert ask("allow", "198.51.100.77") == "ok"
+    print("unblocking and always allowing work")
+
+    # Fjord's own sign-in page.
+    signin("1FA", "guess", "203.0.113.5")
+    signin("TOTP", "fjord", "203.0.113.6")
+    expect("203.0.113.6 entered the right password for Fjord, but a wrong code")
+    time.sleep(32)
+    tries = json.loads(inside("cat /public/tries.json"))["addresses"]
+    assert [t[1:] for t in tries["203.0.113.5"]] == [["old", "password"], ["guess", "password"]], tries
+    assert tries["198.51.100.9"][0][1:] == ["bot", "ssh"], "usernames from the journal's history"
+    log = inside("cat /public/events.jsonl")
+    assert '\\"guess\\" from 203.0.113.5, wrong password' in log and '\\"old\\"' not in log, log
+    assert "203.0.113.5" not in text()
+    print("failed sign-ins on Fjord are tracked")
+
     # Signal is down: the alert waits.
     (work / "signal-down").touch()
     journal(SUDO, "anna : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/while-signal-down")
@@ -188,6 +248,7 @@ try:
     inside("/guard watch /work/watch.json 2>>/work/watch.log", "-d")
     expect("vps is reporting again")
 
+    assert list(json.loads(inside("cat /public/allowed.json"))) == ["198.51.100.77"], "the list must survive a restart"
     for once in ("while-relay-down", "while-signal-down", "/etc/passwd changed", "No contact with vps"):
         assert text().count(once) == 1, f"repeated: {once}\n{text()}"
     calls = (work / "calls").read_text()

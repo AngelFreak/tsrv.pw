@@ -2,10 +2,12 @@
 //! `relay` runs on a separate machine and turns them into Signal messages.
 mod attempts;
 mod block;
+mod control;
 mod docker;
 mod host;
 mod journal;
 mod relay;
+mod signin;
 mod watch;
 mod wire;
 

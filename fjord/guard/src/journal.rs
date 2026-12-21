@@ -1,5 +1,5 @@
 //! Follows the system journal for logins and privilege changes.
-use crate::{Result, wire::{Finding, critical}};
+use crate::{Result, wire::{Finding, clean, critical}};
 use serde_json::Value;
 use std::{
     io::{BufRead, BufReader},
@@ -9,7 +9,7 @@ use std::{
 #[derive(Debug, PartialEq)]
 pub enum Entry {
     Login { user: String, ip: String, key: String },
-    FailedLogin { ip: String },
+    FailedLogin { user: String, ip: String },
     Report(Finding),
 }
 
@@ -56,12 +56,12 @@ fn ssh(text: &str) -> Option<Entry> {
         return Some(Entry::Login { user: user.into(), ip: ip.into(), key: key.into() });
     }
     let failed = ["Failed ", "Invalid user ", "Connection closed by authenticating user ", "Disconnected from authenticating user "];
-    if failed.iter().any(|p| text.starts_with(p)) {
-        // The username comes first and may contain " port ", so search from the end.
-        let before = text.rsplit_once(" port ")?.0;
-        return Some(Entry::FailedLogin { ip: before.rsplit(' ').next()?.into() });
-    }
-    None
+    let rest = failed.iter().find_map(|p| text.strip_prefix(p))?;
+    // The username comes first and may contain " port ", so search from the end.
+    let (before, ip) = rest.rsplit_once(" port ")?.0.rsplit_once(' ')?;
+    let user = before.strip_suffix(" from").unwrap_or(before);
+    let user = if text.starts_with("Failed ") { user.split_once(" for ").map_or(user, |(_, u)| u.strip_prefix("invalid user ").unwrap_or(u)) } else { user };
+    Some(Entry::FailedLogin { user: clean(user).chars().take(40).collect(), ip: ip.into() })
 }
 
 fn sudo(text: &str) -> Option<Entry> {
@@ -141,8 +141,12 @@ mod tests {
     fn failed_login_cannot_spoof_its_address() {
         assert_eq!(
             entry(SSHD, "Invalid user x from 10.0.0.1 port 1 from 192.0.2.9 port 4022"),
-            Some(Entry::FailedLogin { ip: "192.0.2.9".into() })
+            Some(Entry::FailedLogin { user: "x from 10.0.0.1 port 1".into(), ip: "192.0.2.9".into() })
         );
+        for line in ["Invalid user bo from 192.0.2.9 port 1", "Connection closed by authenticating user bo 192.0.2.9 port 1 [preauth]", "Failed password for bo from 192.0.2.9 port 1 ssh2", "Failed none for invalid user bo from 192.0.2.9 port 1 ssh2"] {
+            assert_eq!(entry(SSHD, line), Some(Entry::FailedLogin { user: "bo".into(), ip: "192.0.2.9".into() }), "{line}");
+        }
+        assert!(matches!(entry(SSHD, "Invalid user  from 192.0.2.9 port 1"), Some(Entry::FailedLogin { user, ip }) if user.is_empty() && ip == "192.0.2.9"));
     }
     #[test]
     fn both_sudo_versions() {

@@ -75,6 +75,21 @@ impl Blocker {
         self.until.insert(ip, wire::now() + SECONDS);
         Ok(true)
     }
+    pub fn unblock(&mut self, ip: Ipv4Addr) -> Result<()> {
+        if !self.until.contains_key(&ip) {
+            return Ok(());
+        }
+        let removed = self.run(&["-f", "-"], &format!("delete element inet fjord_guard blocked {{ {ip} }}\n"));
+        // It may just have expired, so ask the kernel before calling it a failure.
+        if removed.is_err() {
+            self.refresh()?;
+            if self.until.contains_key(&ip) {
+                return removed.map(|_| ());
+            }
+        }
+        self.until.remove(&ip);
+        Ok(())
+    }
     /// Reads the kernel's list, so expired and manually removed blocks disappear here too.
     pub fn refresh(&mut self) -> Result<()> {
         let now = wire::now();

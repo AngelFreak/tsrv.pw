@@ -699,7 +699,13 @@ fn serve(mut stream: UnixStream) -> Result<()> {
             .unwrap_or_default()
     };
     let host = header("host").split(':').next().unwrap_or("");
-    if request.method != Some("GET")
+    // Only the page itself may change anything: another website cannot send
+    // this header without permission, and the browser reports where it came from.
+    let post = request.method == Some("POST")
+        && header("x-fjord") == "1"
+        && header("sec-fetch-site") == "same-origin"
+        && request.path.is_some_and(|p| p.starts_with("/api/address?"));
+    if !(request.method == Some("GET") || post)
         || !matches!(host, "127.0.0.1" | "localhost")
         || header("sec-fetch-site") == "cross-site" && header("sec-fetch-mode") != "navigate"
     {
@@ -743,6 +749,16 @@ fn serve(mut stream: UnixStream) -> Result<()> {
                 arg("span").parse().unwrap_or(1440),
                 now() as u64 * 60,
             )
+            .to_string();
+            ("application/json", data.as_str())
+        }
+        "/api/address" => {
+            let (dir, ip) = (Path::new("guard"), arg("ip").replace("%3A", ":"));
+            data = if post {
+                security::change(dir, &ip, arg("action"))
+            } else {
+                security::address(dir, &ip, now() as u64 * 60)
+            }
             .to_string();
             ("application/json", data.as_str())
         }
